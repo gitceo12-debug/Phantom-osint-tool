@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PHANTOM - Browser Exposure Scanner</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#08050f;--panel:#120a24;--line:#2e1856;--mg:#ff2bd6;--cy:#00e5ff;--yl:#ffe14d;--gr:#3dffa0;--tx:#eadfff;--dim:#8b76b8;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% -10%,#2a0f4d 0,var(--bg) 60%) fixed;color:var(--tx);font:15px/1.5 "Share Tech Mono",ui-monospace,Menlo,Consolas,monospace;min-height:100vh}
+.wrap{max-width:980px;margin:0 auto;padding:22px 16px 40px}
+h1{margin:0;font:800 clamp(30px,8vw,56px)/1 Orbitron,sans-serif;letter-spacing:.12em;color:var(--mg);text-shadow:0 0 12px var(--mg),0 0 40px rgba(255,43,214,.5)}
+.sub{color:var(--dim);margin:8px 0 22px}
+.hero{display:grid;grid-template-columns:minmax(220px,340px) 1fr;gap:22px;align-items:center}
+@media(max-width:700px){.hero{grid-template-columns:1fr}}
+#radar{width:100%;aspect-ratio:1;display:block;border-radius:50%;border:1px solid var(--line);background:radial-gradient(circle,#160a2c,#0a0614);box-shadow:0 0 40px rgba(255,43,214,.18),inset 0 0 30px rgba(0,229,255,.08)}
+.side{display:flex;flex-direction:column;gap:14px}
+.ringbox{display:flex;align-items:center;gap:18px}
+.ring{position:relative;width:128px;height:128px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:9}
+.ring .bg{stroke:var(--line)}.ring .fg{stroke:var(--mg);stroke-linecap:round;stroke-dasharray:339.3;stroke-dashoffset:339.3;transition:stroke-dashoffset .4s,stroke .4s;filter:drop-shadow(0 0 6px currentColor)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:800 32px Orbitron,sans-serif}
+#verdict{font:800 clamp(18px,4vw,26px) Orbitron,sans-serif;letter-spacing:.06em}
+#rare{color:var(--dim);margin-top:4px}
+#fid{border:1px solid var(--line);background:var(--panel);padding:10px 12px;color:var(--cy);word-break:break-all}
+#fid small{display:block;color:var(--dim)}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+button{background:none;border:1px solid var(--mg);color:var(--mg);font:inherit;font-size:16px;padding:10px 20px;cursor:pointer;letter-spacing:.06em}
+button:hover,button:focus-visible{background:var(--mg);color:var(--bg);outline:0;box-shadow:0 0 22px var(--mg)}
+button.alt{border-color:var(--cy);color:var(--cy)}button.alt:hover,button.alt:focus-visible{background:var(--cy);color:var(--bg);box-shadow:0 0 22px var(--cy)}
+button:disabled{opacity:.4;pointer-events:none}
+#list{margin-top:26px;border:1px solid var(--line);background:var(--panel)}
+.r{display:grid;grid-template-columns:170px 1fr 92px;gap:12px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--line);opacity:0;transform:translateX(-10px);transition:opacity .3s,transform .3s}
+.r.in{opacity:1;transform:none}.r:last-child{border:0}
+.r span:nth-child(1){color:var(--dim)}.r span:nth-child(2){word-break:break-word}
+.chip{justify-self:end;font-size:13px;padding:1px 8px;border:1px solid currentColor}
+.mg{color:var(--mg)}.yl{color:var(--yl)}.cy{color:var(--cy)}.gr{color:var(--gr)}.dim{color:var(--dim)}
+@media(max-width:600px){.r{grid-template-columns:1fr auto}.r span:nth-child(1){grid-column:1/3}}
+#tips{margin-top:22px;display:none}
+#tips h2{font:500 18px Orbitron,sans-serif;color:var(--cy);margin:0 0 8px}
+#tips li{margin:6px 0}
+.foot{color:var(--dim);font-size:13px;margin-top:20px}
+@media(prefers-reduced-motion:reduce){.r{transition:none;transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>PHANTOM</h1>
+<p class="sub">What every website can see about you, without asking. Nothing leaves this tab.</p>
+<div class="hero">
+  <canvas id="radar" aria-label="Radar animation"></canvas>
+  <div class="side">
+    <div class="ringbox">
+      <div class="ring"><svg viewBox="0 0 128 128"><circle class="bg" cx="64" cy="64" r="54"/><circle class="fg" id="fg" cx="64" cy="64" r="54"/></svg><b id="sc">--</b></div>
+      <div><div id="verdict">STANDBY</div><div id="rare">Run a scan to measure your exposure.</div></div>
+    </div>
+    <div id="fid"><small>Your fingerprint ID (a tracker can compute the same one)</small><span id="fv">not scanned yet</span></div>
+    <div class="btns"><button id="go">RUN SCAN</button><button class="alt" id="cp" disabled>COPY REPORT</button></div>
+  </div>
+</div>
+<div id="list" role="log" aria-live="polite" hidden></div>
+<div id="tips"><h2>How to shrink your footprint</h2><ul id="tl"></ul></div>
+<p class="foot">The score is a rough estimate from published fingerprinting research, not a lookup against real users. For a real test, run it again in a private window with your tracker blocker on and compare the ID: if it changes, your protection works.</p>
+</div>
+<script>
+(function(){
+const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms)),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const nav=navigator,sc=screen;
+const FONTS=['Arial','Verdana','Times New Roman','Courier New','Georgia','Comic Sans MS','Impact','Trebuchet MS','Tahoma','Segoe UI','Calibri','Cambria','Consolas','Helvetica','Helvetica Neue','Menlo','Monaco','Ubuntu','Roboto','Noto Sans','Lucida Console','Palatino Linotype','Garamond','Century Gothic','Candara','Franklin Gothic Medium','MS Gothic','Arial Narrow','Gill Sans','Futura','Optima','Avenir','Geneva','Cantarell','DejaVu Sans','Liberation Sans','Apple Color Emoji','Segoe UI Emoji'];
+const TIPS={ua:'Your browser string is very specific. Keep the browser updated: common versions blend into a bigger crowd.',gpu:'Your graphics card model is readable through WebGL. Brave and Tor Browser mask it.',cv:'Your canvas fingerprint is stable and readable. Firefox with privacy.resistFingerprinting, or Brave, randomizes it.',font:'Your installed fonts narrow you down. Remove fonts you do not need or use a browser that limits font access.',scr:'Your exact screen size is a strong signal. Tor uses letterboxing to hide it.',gpc:'Turn on Global Privacy Control (Firefox or Brave settings) so sites get a do-not-sell signal.',bot:'This browser reports automation (webdriver). Many sites block or flag that.'};
+
+async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function gpu(){try{const c=document.createElement('canvas'),g=c.getContext('webgl')||c.getContext('experimental-webgl');if(!g)return'unavailable';const e=g.getExtension('WEBGL_debug_renderer_info');return String(e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER))}catch(e){return'blocked'}}
+async function cfp(){try{const c=document.createElement('canvas');c.width=240;c.height=60;const x=c.getContext('2d');x.textBaseline='top';x.font='16px Arial';x.fillStyle='#f60';x.fillRect(100,5,80,30);x.fillStyle='#069';x.fillText('Phantom <canvas> 1.0 \u{1F47B}',4,17);x.fillStyle='rgba(102,204,0,.7)';x.font='18px Times New Roman';x.fillText('Phantom <canvas> 1.0',6,32);return(await sha(c.toDataURL())).slice(0,12)}catch(e){return'blocked'}}
+function fonts(){const base=['monospace','serif','sans-serif'],s=document.createElement('span');s.textContent='mmmmmmmmmmlli';s.style.cssText='position:absolute;left:-9999px;font-size:72px';document.body.appendChild(s);const w={};base.forEach(b=>{s.style.fontFamily=b;w[b]=s.offsetWidth});const f=FONTS.filter(n=>base.some(b=>{s.style.fontFamily="'"+n+"',"+b;return s.offsetWidth!==w[b]}));s.remove();return f}
+
+/* radar */
+const rc=$('radar'),rx=rc.getContext('2d');let ang=0,blips=[];
+function radar(){
+  const d=devicePixelRatio||1,s=rc.clientWidth;if(!s)return;if(rc.width!==Math.round(s*d)){rc.width=rc.height=Math.round(s*d)}
+  rx.setTransform(d,0,0,d,0,0);rx.clearRect(0,0,s,s);const c=s/2;rx.lineWidth=1;rx.strokeStyle='#2e1856';
+  for(let i=1;i<=4;i++){rx.beginPath();rx.arc(c,c,c*i/4-2,0,7);rx.stroke()}
+  rx.beginPath();rx.moveTo(c,2);rx.lineTo(c,s-2);rx.moveTo(2,c);rx.lineTo(s-2,c);rx.stroke();
+  for(let i=0;i<40;i++){rx.strokeStyle='rgba(255,43,214,'+((1-i/40)*.45)+')';rx.beginPath();rx.moveTo(c,c);const a=ang-i*.025;rx.lineTo(c+Math.cos(a)*(c-2),c+Math.sin(a)*(c-2));rx.stroke()}
+  blips.forEach(b=>{rx.fillStyle=b.col;rx.shadowColor=b.col;rx.shadowBlur=12;rx.beginPath();rx.arc(c+Math.cos(b.a)*b.r*c,c+Math.sin(b.a)*b.r*c,4,0,7);rx.fill()});rx.shadowBlur=0;
+}
+function loop(){ang+=.03;radar();requestAnimationFrame(loop)}
+if(still)radar();else loop();addEventListener('resize',radar);
+
+/* ring */
+function setScore(v,col){$('sc').textContent=Math.round(v);const f=$('fg');f.style.strokeDashoffset=339.3*(1-v/100);if(col){f.style.stroke=col}}
+const chip=i=>i.good?['PROTECTED','gr']:i.warn?['OFF','yl']:i.b>=6?['HIGH','mg']:i.b>=3?['MED','yl']:i.b>0?['LOW','cy']:['NONE','dim'];
+const COL={mg:'#ff2bd6',yl:'#ffe14d',cy:'#00e5ff',gr:'#3dffa0',dim:'#8b76b8'};
+let report='';
+
+async function scan(){
+  $('go').disabled=true;$('cp').disabled=true;blips=[];const L=$('list');L.hidden=false;L.innerHTML='';$('tips').style.display='none';$('fv').textContent='scanning...';$('verdict').textContent='SCANNING';$('verdict').style.color='var(--cy)';$('rare').textContent='Probing browser surface...';setScore(0,'#00e5ff');
+  const ua=nav.userAgent,uad=nav.userAgentData,plat=(uad&&uad.platform)||nav.platform||'unknown',off=-new Date().getTimezoneOffset()/60;
+  const c1=await cfp(),c2=await cfp(),rand=c1!==c2&&c1!=='blocked'&&c2!=='blocked',g=gpu(),f=fonts(),cn=nav.connection;
+  const I=[
+    {k:'ua',n:'Browser string',v:ua.length>80?ua.slice(0,80)+'...':ua,b:10},
+    {k:'os',n:'Platform',v:plat,b:2},
+    {k:'lang',n:'Languages',v:(nav.languages&&nav.languages.length?[...nav.languages]:[nav.language]).join(', '),b:3},
+    {k:'tz',n:'Timezone',v:Intl.DateTimeFormat().resolvedOptions().timeZone+' (UTC'+(off>=0?'+':'')+off+')',b:3},
+    {k:'scr',n:'Screen',v:sc.width+'x'+sc.height+' @'+devicePixelRatio+'x, '+sc.colorDepth+'-bit',b:5},
+    {k:'win',n:'Window size',v:innerWidth+'x'+innerHeight,b:2},
+    {k:'cpu',n:'CPU threads',v:nav.hardwareConcurrency||'hidden',b:nav.hardwareConcurrency?2:0,good:!nav.hardwareConcurrency},
+    {k:'mem',n:'Device memory',v:nav.deviceMemory?nav.deviceMemory+' GB':'hidden',b:nav.deviceMemory?1.5:0,good:!nav.deviceMemory},
+    {k:'touch',n:'Touch points',v:String(nav.maxTouchPoints),b:1},
+    {k:'gpu',n:'Graphics card',v:g,b:/unavailable|blocked/.test(g)?0:6,good:/unavailable|blocked/.test(g)},
+    {k:'cv',n:'Canvas fingerprint',v:rand?'randomized by your browser':c1,b:rand||c1==='blocked'?0:8,good:rand||c1==='blocked'},
+    {k:'font',n:'Fonts detected',v:f.length+' of '+FONTS.length+' tested',b:Math.min(8,f.length/4)},
+    {k:'net',n:'Connection type',v:cn?String(cn.effectiveType):'hidden',b:cn?1:0,good:!cn},
+    {k:'gpc',n:'Global Privacy Control',v:nav.globalPrivacyControl?'ON':'off',b:0,good:!!nav.globalPrivacyControl,warn:!nav.globalPrivacyControl},
+    {k:'bot',n:'Automation flag',v:nav.webdriver?'detected':'none',b:nav.webdriver?3:0}
+  ];
+  let bits=0,tips=[];report='PHANTOM exposure report\n';
+  for(const i of I){
+    await sleep(still?0:230);
+    const [lab,cls]=chip(i),r=document.createElement('div');r.className='r';
+    const a=document.createElement('span'),b=document.createElement('span'),cp=document.createElement('span');
+    a.textContent=i.n;b.textContent=i.v;cp.textContent=lab;cp.className='chip '+cls;r.append(a,b,cp);L.appendChild(r);requestAnimationFrame(()=>r.classList.add('in'));
+    bits+=i.b;blips.push({a:Math.random()*6.283,r:Math.max(.18,.92-i.b/10*.7),col:COL[cls]});if(still)radar();
+    const s=Math.min(100,bits/45*100);setScore(s,s<35?'#00e5ff':s<60?'#ffe14d':'#ff2bd6');
+    report+=i.n+': '+i.v+' ['+lab+']\n';
+    if((i.b>=5&&TIPS[i.k])||(i.k==='gpc'&&i.warn)||(i.k==='bot'&&i.b))tips.push(TIPS[i.k]);
+  }
+  const s=Math.min(100,Math.round(bits/45*100)),v=s<35?['LOW PROFILE','#00e5ff']:s<60?['TRACKABLE','#ffe14d']:s<80?['HIGHLY TRACKABLE','#ff2bd6']:['WIDE OPEN','#ff2bd6'];
+  setScore(s,v[1]);$('verdict').textContent=v[0];$('verdict').style.color=v[1];
+  $('rare').textContent=bits<33?'About 1 in '+Math.round(Math.pow(2,bits)).toLocaleString()+' browsers looks like yours.':'Statistically unique: nobody else looks quite like your browser.';
+  const id=(await sha(I.map(x=>x.v).join('|')+c1)).slice(0,12).toUpperCase().match(/.{4}/g).join('-');
+  $('fv').textContent=id;report+='\nExposure: '+s+'/100 ('+v[0]+')\nFingerprint ID: '+id+'\n';
+  const tl=$('tl');tl.innerHTML='';tips.concat(['Re-run this in a private window with your tracker blocker on. If the fingerprint ID changes, it is working.']).forEach(t=>{const li=document.createElement('li');li.textContent=t;tl.appendChild(li)});$('tips').style.display='block';
+  $('go').textContent='SCAN AGAIN';$('go').disabled=false;$('cp').disabled=false;
+}
+$('go').onclick=scan;
+$('cp').onclick=()=>{try{navigator.clipboard.writeText(report).then(()=>{$('cp').textContent='COPIED';setTimeout(()=>$('cp').textContent='COPY REPORT',900)},()=>{})}catch(e){}};
+})();
+</script>
+</body>
+</html>
